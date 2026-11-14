@@ -134,8 +134,8 @@ const commands: Command<AppContext>[] = [
     id: 'quality.reports',
     title: 'Test Certificates & PDIR Reports',
     category: 'Quality',
-    keywords: ['test certificate', 'test report', 'pdir', 'inspection report', 'dimensional inspection', 'batch quality', 'pickling', 'passivation', 'electroplating'],
-    description: 'Create one traceable inspection report for an item batch linked to its sales invoice or delivery challan',
+    keywords: ['test certificate', 'test report', 'pdir', 'inspection report', 'dimensional inspection', 'batch quality', 'pickling', 'passivation', 'electroplating', 'stock journal', 'inward stock'],
+    description: 'Create one traceable inspection report for a batch linked to a customer document or inward Stock Journal',
     run: (app) => app.navigate({ type: 'quality-reports', mode: 'list' }),
   },
   // What Go To runs for "Purchase orders" on a stock item: the register for that item alone.

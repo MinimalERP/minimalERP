@@ -9,10 +9,12 @@ import type { QualityReportDoc } from '../ui/PrintView';
 import { formatDate } from '../vouchers/format';
 
 type Mode = 'list' | 'create' | 'display' | 'alter';
+type SourceMode = 'customer' | 'stockJournal';
 const isSource = (v: Voucher, masters: Masters) => {
   const kind = masters.voucherType(v.voucherTypeId)?.baseKind;
-  return v.status === 'posted' && (kind === 'sales' || kind === 'deliveryChallan');
+  return v.status === 'posted' && (kind === 'sales' || kind === 'deliveryChallan' || kind === 'stockJournal');
 };
+const sourceKindLabel = (kind: QualityReportDraft['sourceKind']) => kind === 'sales' ? 'Invoice' : kind === 'deliveryChallan' ? 'Delivery Challan' : 'Stock Journal';
 const dateToday = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -33,7 +35,7 @@ const asDraft = (report: QualityReport): QualityReportDraft => ({
 });
 const reportDoc = (report: QualityReport): QualityReportDoc => ({
   kind: 'quality', title: presetOf(report.reportType).title, reportNo: report.reportNo, date: report.reportDate, state: report.status,
-  referenceDoc: `${report.sourceKind === 'sales' ? 'Invoice' : 'Delivery Challan'} ${report.sourceNumber}`,
+  referenceDoc: `${sourceKindLabel(report.sourceKind)} ${report.sourceNumber}`,
   customer: report.customerName, address: report.customerAddress, process: report.process, partName: report.partName,
   material: report.material, partNo: report.partNo, quantity: report.quantity, unit: report.unit,
   batchNo: report.batchNo, heatNo: report.heatNo, standard: report.standard, details: report.details,
@@ -51,6 +53,7 @@ export function QualityReportsScreen({ frame, mode, id }: { readonly frame: Fram
   const [notice, setNotice] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   const [drawings, setDrawings] = useState<readonly { id: string; name: string; updatedAt: string }[]>([]);
+  const [sourceMode, setSourceMode] = useState<SourceMode>('customer');
   const loadedReport = useRef('');
   const loadedDimensions = useRef('');
   const [draft, setDraft] = useFrameState<QualityReportDraft>(frame, 'quality-report-draft', emptyDraft());
@@ -74,11 +77,22 @@ export function QualityReportsScreen({ frame, mode, id }: { readonly frame: Fram
     if (!currentReport || loadedReport.current === currentReport.id) return;
     loadedReport.current = currentReport.id;
     setDraft(asDraft(currentReport));
+    setSourceMode(currentReport.sourceKind === 'stockJournal' ? 'stockJournal' : 'customer');
     loadedDimensions.current = currentReport.itemId ? `${currentReport.reportType}:${currentReport.itemId}` : '';
   }, [currentReport?.id]);
 
-  const sourceVouchers = useMemo(() => books ? books.vouchers.filter((voucher) => isSource(voucher, books.masters)) : [], [books?.vouchers, books?.masters]);
-  const selectedSource = sourceVouchers.find((voucher) => voucher.id === draft.sourceVoucherId);
+  const customers = useMemo(() => books ? (books.masters.data.parties ?? [])
+    .filter((party) => party.isActive && (party.roles ?? []).includes('customer'))
+    .slice().sort((a, b) => a.name.localeCompare(b.name)) : [], [books?.masters]);
+  const sourceVouchers = useMemo(() => books ? books.vouchers
+    .filter((voucher) => isSource(voucher, books.masters))
+    .slice().sort((a, b) => b.date.localeCompare(a.date) || b.number.localeCompare(a.number)) : [], [books?.vouchers, books?.masters]);
+  const customerSourceVouchers = useMemo(() => books && draft.partyId ? sourceVouchers
+    .filter((voucher) => books.masters.voucherType(voucher.voucherTypeId)?.baseKind !== 'stockJournal' && partySnapshot(voucher, books.masters).partyId === draft.partyId) : [], [sourceVouchers, draft.partyId, books?.masters]);
+  const stockJournalVouchers = useMemo(() => books ? sourceVouchers
+    .filter((voucher) => books.masters.voucherType(voucher.voucherTypeId)?.baseKind === 'stockJournal' && qualitySourceLines(voucher, books.masters).length > 0) : [], [sourceVouchers, books?.masters]);
+  const availableSourceVouchers = sourceMode === 'stockJournal' ? stockJournalVouchers : customerSourceVouchers;
+  const selectedSource = availableSourceVouchers.find((voucher) => voucher.id === draft.sourceVoucherId);
   const sourceLines = selectedSource && books ? qualitySourceLines(selectedSource, books.masters) : [];
   const selectedLine = sourceLines.find((line) => line.lineNo === draft.sourceLineNo);
   const readOnly = mode === 'display' || currentReport?.status === 'issued';
@@ -111,20 +125,51 @@ export function QualityReportsScreen({ frame, mode, id }: { readonly frame: Fram
     setProblem(undefined);
     setNotice(undefined);
   };
+  const chooseSourceMode = (value: SourceMode) => {
+    if (sourceMode === value) return;
+    setSourceMode(value);
+    const { itemId: _oldItem, ...withoutItem } = draft;
+    setDraft({
+      ...withoutItem,
+      sourceVoucherId: '', sourceKind: value === 'stockJournal' ? 'stockJournal' : 'sales', sourceNumber: '', sourceLineNo: 0,
+      partyId: '', customerName: '', customerAddress: '', partName: '', partNo: '', material: '', batchNo: '',
+      quantity: '', unit: '', heatNo: '', details: structuredClone(presetOf(draft.reportType).details), drawings: [],
+    });
+    loadedDimensions.current = '';
+    setProblem(undefined);
+    setNotice(undefined);
+  };
+  const chooseCustomer = (partyId: string) => {
+    if (!books) return;
+    const customer = customers.find((party) => party.id === partyId);
+    const { itemId: _oldItem, ...withoutItem } = draft;
+    setDraft({
+      ...withoutItem,
+      sourceVoucherId: '', sourceKind: 'sales', sourceNumber: '', sourceLineNo: 0,
+      partyId, customerName: customer?.name ?? '', customerAddress: customer?.address ?? '',
+      partName: '', partNo: '', material: '', batchNo: '', quantity: '', unit: '', heatNo: '',
+      details: structuredClone(presetOf(draft.reportType).details), drawings: [],
+    });
+    loadedDimensions.current = '';
+    setProblem(undefined);
+    setNotice(undefined);
+  };
   const chooseSource = (sourceId: string) => {
-    const source = sourceVouchers.find((voucher) => voucher.id === sourceId);
+    const source = availableSourceVouchers.find((voucher) => voucher.id === sourceId);
     const contentLines = source && books ? qualitySourceLines(source, books.masters) : [];
     const line = contentLines[0];
     const { itemId: _oldItem, ...withoutItem } = draft;
     if (!source || !line || !books) {
-      setDraft({ ...withoutItem, sourceVoucherId: '', sourceKind: 'sales', sourceNumber: '', sourceLineNo: 0, partyId: '', customerName: '', customerAddress: '', partName: '', partNo: '', material: '', quantity: '', unit: '', drawings: [] });
+      const customer = sourceMode === 'customer' ? customers.find((party) => party.id === draft.partyId) : undefined;
+      setDraft({ ...withoutItem, sourceVoucherId: '', sourceKind: sourceMode === 'stockJournal' ? 'stockJournal' : 'sales', sourceNumber: '', sourceLineNo: 0, partyId: sourceMode === 'stockJournal' ? '' : draft.partyId, customerName: customer?.name ?? '', customerAddress: customer?.address ?? '', partName: '', partNo: '', material: '', quantity: '', unit: '', drawings: [] });
       loadedDimensions.current = '';
       return;
     }
     const baseKind = books.masters.voucherType(source.voucherTypeId)?.baseKind;
-    const customer = partySnapshot(source, books.masters);
+    const sourceKind: QualityReportDraft['sourceKind'] = baseKind === 'deliveryChallan' ? 'deliveryChallan' : baseKind === 'stockJournal' ? 'stockJournal' : 'sales';
+    const customer = sourceKind === 'stockJournal' ? { partyId: '', customerName: '', customerAddress: '' } : partySnapshot(source, books.masters);
     setDraft({
-      ...withoutItem, sourceVoucherId: source.id, sourceKind: baseKind === 'deliveryChallan' ? 'deliveryChallan' : 'sales', sourceNumber: source.number,
+      ...withoutItem, sourceVoucherId: source.id, sourceKind, sourceNumber: source.number,
       sourceLineNo: line.lineNo, partyId: customer.partyId, customerName: customer.customerName, customerAddress: customer.customerAddress,
       ...(line.itemId ? { itemId: line.itemId } : {}), partName: line.itemLabel, partNo: line.partNo, material: line.material,
       quantity: line.quantity, unit: line.unit, drawings: [],
@@ -156,12 +201,12 @@ export function QualityReportsScreen({ frame, mode, id }: { readonly frame: Fram
 
   const saveDraft = async (navigateAfterSave = true): Promise<QualityReport | undefined> => {
     if (!service || !companyId || busy) return undefined;
-    if (!draft.sourceVoucherId || draft.sourceLineNo < 1 || !draft.partyId) { setProblem('Choose a posted sales invoice or delivery challan and one of its lines.'); return undefined; }
+    if (!draft.sourceVoucherId || draft.sourceLineNo < 1 || (draft.sourceKind !== 'stockJournal' && !draft.partyId)) { setProblem('Choose a customer and its posted invoice / delivery challan, or a posted Stock Journal with an inward item line.'); return undefined; }
     if (!draft.batchNo.trim()) { setProblem('Enter the batch number. One report covers one batch.'); return undefined; }
     if (!draft.quantity.trim() || !Number.isFinite(Number(draft.quantity)) || Number(draft.quantity) <= 0) { setProblem('Enter a batch quantity above zero.'); return undefined; }
     if (!selectedLine) { setProblem('Choose the source-document line for this batch.'); return undefined; }
     const alreadyReported = reports.filter((report) => report.id !== draft.id && report.sourceVoucherId === draft.sourceVoucherId && report.sourceLineNo === draft.sourceLineNo).reduce((sum, report) => sum + Number(report.quantity), 0);
-    if (alreadyReported + Number(draft.quantity) > Number(selectedLine.quantity)) { setProblem('Batch quantities for this source line cannot exceed its invoice or delivery challan quantity.'); return undefined; }
+    if (alreadyReported + Number(draft.quantity) > Number(selectedLine.quantity)) { setProblem('Batch quantities for this source line cannot exceed its source-document quantity.'); return undefined; }
     setBusy(true); setProblem(undefined); setNotice(undefined);
     try {
       const result = await service.saveDraft(companyId, { ...draft, batchNo: draft.batchNo.trim() });
@@ -192,10 +237,10 @@ export function QualityReportsScreen({ frame, mode, id }: { readonly frame: Fram
 
   if (mode === 'list') {
     const needle = query.trim().toLocaleLowerCase();
-    const visible = reports.filter((report) => [report.reportNo, report.customerName, report.sourceNumber, report.partName, report.partNo, report.batchNo, report.heatNo, presetOf(report.reportType).label].join(' ').toLocaleLowerCase().includes(needle));
+    const visible = reports.filter((report) => [report.reportNo, report.customerName, sourceKindLabel(report.sourceKind), report.sourceNumber, report.partName, report.partNo, report.batchNo, report.heatNo, presetOf(report.reportType).label].join(' ').toLocaleLowerCase().includes(needle));
     return (
       <section class="screen quality-screen" aria-labelledby="quality-title" data-testid="quality-reports">
-        <div class="quality-screen-head"><div><h1 id="quality-title">Test Certificates &amp; PDIR Reports</h1><p class="lede">One report per batch, linked to its invoice or delivery challan.</p></div><button class="button primary" type="button" onClick={() => app.navigate({ type: 'quality-reports', mode: 'create' })}>Create report</button></div>
+        <div class="quality-screen-head"><div><h1 id="quality-title">Test Certificates &amp; PDIR Reports</h1><p class="lede">One report per batch, linked to a customer document or inward Stock Journal.</p></div><button class="button primary" type="button" onClick={() => app.navigate({ type: 'quality-reports', mode: 'create' })}>Create report</button></div>
         {problem && <p class="notice error" role="alert">{problem}</p>}
         <input class="field-input quality-search" aria-label="Search quality reports" placeholder="Search report, customer, reference, part, batch or heat number" value={query} onInput={(e) => setQuery((e.target as HTMLInputElement).value)} />
         {loading ? <p class="empty">Loading quality reports…</p> : visible.length === 0 ? <p class="empty">{reports.length ? 'No reports match that search.' : 'No quality reports yet.'}</p> : (
@@ -204,8 +249,8 @@ export function QualityReportsScreen({ frame, mode, id }: { readonly frame: Fram
             {visible.map((report) => (
               <button type="button" class="quality-list-row" role="row" key={report.id} onClick={() => app.navigate({ type: 'quality-reports', mode: report.status === 'issued' ? 'display' : 'alter', id: report.id })}>
                 <span><strong>{report.reportNo}</strong><small>{formatDate(report.reportDate)}</small></span>
-                <span>{report.customerName}</span>
-                <span>{report.sourceKind === 'sales' ? 'Invoice' : 'Delivery Challan'} {report.sourceNumber}</span>
+                <span>{report.customerName || 'No customer'}</span>
+                <span>{sourceKindLabel(report.sourceKind)} {report.sourceNumber}</span>
                 <span>{report.partName}<small>Batch {report.batchNo}{report.heatNo ? ` · Heat ${report.heatNo}` : ''}</small></span>
                 <span>{presetOf(report.reportType).label}<small class={report.status === 'issued' ? 'quality-issued' : 'quality-draft'}>{report.status.toUpperCase()}</small></span>
               </button>
@@ -218,7 +263,7 @@ export function QualityReportsScreen({ frame, mode, id }: { readonly frame: Fram
 
   if ((mode === 'display' || mode === 'alter') && !currentReport) return <p class="empty">{loading ? 'Loading report…' : 'That quality report could not be found.'}</p>;
   const currentTitle = currentReport?.reportNo ?? 'New quality report';
-  const sourceLabel = draft.sourceKind === 'sales' ? 'Invoice' : 'Delivery Challan';
+  const sourceLabel = sourceKindLabel(draft.sourceKind);
   const showSpec = draft.reportType === 'dimensional-inspection' || draft.details.some((row) => row.specification || row.result);
   const updatedPrintDoc = currentReport ? reportDoc({ ...currentReport, ...draft }) : undefined;
 
@@ -232,16 +277,20 @@ export function QualityReportsScreen({ frame, mode, id }: { readonly frame: Fram
         <>
           <div class="quality-form-section">
             <h2>Report Reference</h2>
+            <div class="quality-source-toggle" role="group" aria-label="Report source">
+              <button class={`button${sourceMode === 'customer' ? ' primary' : ''}`} type="button" aria-pressed={sourceMode === 'customer'} disabled={readOnly || busy || !!currentReport} onClick={() => chooseSourceMode('customer')}>Customer transaction</button>
+              <button class={`button${sourceMode === 'stockJournal' ? ' primary' : ''}`} type="button" aria-pressed={sourceMode === 'stockJournal'} disabled={readOnly || busy || !!currentReport} onClick={() => chooseSourceMode('stockJournal')}>Stock Journal inward</button>
+            </div>
             <div class="quality-form-grid">
+              {sourceMode === 'customer' ? <label>Customer{currentReport ? <input class="field-input" value={draft.customerName} readonly /> : <select class="field-input" value={draft.partyId} disabled={readOnly || busy} onChange={(e) => chooseCustomer((e.target as HTMLSelectElement).value)}><option value="">Choose customer first…</option>{customers.map((customer) => <option value={customer.id}>{customer.name}</option>)}</select>}</label> : <label>Customer<input class="field-input" value="Not applicable for Stock Journal" readonly /></label>}
               <label>Report number<input class="field-input" value={currentReport?.reportNo ?? 'Assigned when saved'} readonly /></label>
               <label>Report date<input class="field-input" type="date" value={draft.reportDate} disabled={readOnly || busy || !!currentReport} onInput={(e) => patch('reportDate', (e.target as HTMLInputElement).value)} /></label>
               <label>Report type<select class="field-input" value={draft.reportType} disabled={readOnly || busy} onChange={(e) => chooseType((e.target as HTMLSelectElement).value as QualityReportType)}>{QUALITY_PRESETS.map((preset) => <option value={preset.value}>{preset.label}</option>)}</select></label>
-              <label>Ref. Doc. — Invoice / Delivery Challan<select class="field-input" value={draft.sourceVoucherId} disabled={readOnly || busy} onChange={(e) => chooseSource((e.target as HTMLSelectElement).value)}><option value="">Choose posted document…</option>{sourceVouchers.map((voucher) => <option value={voucher.id}>{books.masters.voucherType(voucher.voucherTypeId)?.baseKind === 'sales' ? 'Invoice' : 'Delivery Challan'} {voucher.number} · {formatDate(voucher.date)}</option>)}</select></label>
+              <label>{sourceMode === 'stockJournal' ? 'Ref. Doc. — Stock Journal' : 'Ref. Doc. — Invoice / Delivery Challan'}<select class="field-input" value={draft.sourceVoucherId} disabled={readOnly || busy || (sourceMode === 'customer' && !draft.partyId)} onChange={(e) => chooseSource((e.target as HTMLSelectElement).value)}><option value="">{sourceMode === 'stockJournal' ? 'Choose posted Stock Journal…' : draft.partyId ? 'Choose posted document…' : 'Choose customer first…'}</option>{availableSourceVouchers.map((voucher) => <option value={voucher.id}>{sourceKindLabel(books.masters.voucherType(voucher.voucherTypeId)?.baseKind === 'stockJournal' ? 'stockJournal' : books.masters.voucherType(voucher.voucherTypeId)?.baseKind === 'deliveryChallan' ? 'deliveryChallan' : 'sales')} {voucher.number} · {formatDate(voucher.date)}</option>)}</select></label>
               <label>Source line<select class="field-input" value={draft.sourceLineNo || ''} disabled={readOnly || busy || !selectedSource} onChange={(e) => chooseLine(Number((e.target as HTMLSelectElement).value))}><option value="">Choose one item / line…</option>{sourceLines.map((line) => <option value={line.lineNo}>Line {line.lineNo} · {line.itemLabel} · {line.quantity} {line.unit}</option>)}</select></label>
-              <label>Customer<input class="field-input" value={draft.customerName} readonly /></label>
               <label class="quality-wide">Customer address<textarea class="field-input" rows={2} value={draft.customerAddress} readOnly /></label>
             </div>
-            <p class="field-hint">Printed header reference: {draft.sourceVoucherId ? `${sourceLabel} ${draft.sourceNumber}` : 'Choose an invoice or delivery challan above.'}</p>
+            <p class="field-hint">Printed header reference: {draft.sourceVoucherId ? `${sourceLabel} ${draft.sourceNumber}` : sourceMode === 'stockJournal' ? 'Choose a posted Stock Journal above. Only inward item lines are available.' : 'Choose an invoice or delivery challan above.'}</p>
           </div>
 
           <div class="quality-form-section">

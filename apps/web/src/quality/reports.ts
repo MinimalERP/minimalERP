@@ -60,12 +60,14 @@ const str = (value: unknown): string => (typeof value === 'string' || typeof val
 /** Lines eligible for a one-batch report, preserving the one-based line number as a reference into the posted source voucher. */
 export function qualitySourceLines(voucher: Voucher, masters: Masters): readonly QualitySourceLine[] {
   const content = record(voucher.content);
-  const lines = Array.isArray(content['lines']) ? content['lines'] : [];
-  return lines.map((value, index) => {
+  const kind = masters.voucherType(voucher.voucherTypeId)?.baseKind;
+  const entries = kind === 'stockJournal' ? (Array.isArray(content['entries']) ? content['entries'] : []) : (Array.isArray(content['lines']) ? content['lines'] : []);
+  return entries.flatMap((value, index) => {
     const line = record(value);
+    if (kind === 'stockJournal' && line['direction'] !== 'in') return [];
     const itemId = str(line['itemId']) || undefined;
     const item = itemId ? masters.stockItem(itemId as never) : undefined;
-    return {
+    return [{
       lineNo: index + 1,
       ...(itemId ? { itemId } : {}),
       itemLabel: item?.name ?? str(line['description']) ?? `Line ${index + 1}`,
@@ -73,7 +75,7 @@ export function qualitySourceLines(voucher: Voucher, masters: Masters): readonly
       material: '',
       quantity: str(line['qty']),
       unit: str(line['unit']) || (item ? masters.unit(item.unitId)?.symbol ?? '' : ''),
-    };
+    }];
   });
 }
 

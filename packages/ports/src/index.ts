@@ -200,7 +200,7 @@ export interface QualityReportDraft {
   readonly reportDate: string;
   readonly reportType: QualityReportType;
   readonly sourceVoucherId: string;
-  readonly sourceKind: 'sales' | 'deliveryChallan';
+  readonly sourceKind: 'sales' | 'deliveryChallan' | 'stockJournal';
   readonly sourceNumber: string;
   /** One-based line number in the linked invoice or delivery challan. */
   readonly sourceLineNo: number;

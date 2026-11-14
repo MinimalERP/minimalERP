@@ -783,6 +783,7 @@ button.quality-list-row:hover, button.quality-list-row:focus-visible { backgroun
 .quality-editor { display: flex; flex-direction: column; gap: var(--sp-3); }
 .quality-form-section, .item-dimensions { display: flex; flex-direction: column; gap: var(--sp-2); border: 1px solid var(--c-border); border-radius: var(--radius); padding: var(--sp-3); }
 .quality-form-section h2 { margin: 0; font-size: var(--fs-lg); }
+.quality-source-toggle { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .quality-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2) var(--sp-3); }
 .quality-form-grid > label { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: var(--fs-sm); }
 .quality-form-grid .quality-wide { grid-column: 1 / -1; }

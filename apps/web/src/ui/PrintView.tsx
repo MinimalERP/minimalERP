@@ -78,8 +78,10 @@ function QualityReportBody({ doc, company }: { doc: QualityReportDoc; company: P
       <div class="inv-title-centre quality-title">{doc.title}</div>
       <table class="quality-facts">
         <tbody>
-          <tr><th>Customer</th><td>{doc.customer}</td><th>Report Date</th><td>{formatDate(doc.date)}</td></tr>
-          <tr><th>Address</th><td class="quality-address">{doc.address}</td><th>Process</th><td>{doc.process}</td></tr>
+          {doc.customer ? <>
+            <tr><th>Customer</th><td>{doc.customer}</td><th>Report Date</th><td>{formatDate(doc.date)}</td></tr>
+            <tr><th>Address</th><td class="quality-address">{doc.address}</td><th>Process</th><td>{doc.process}</td></tr>
+          </> : <tr><th>Report Date</th><td>{formatDate(doc.date)}</td><th>Process</th><td>{doc.process}</td></tr>}
           <tr><th>Part Name</th><td>{doc.partName}</td><th>Material</th><td>{doc.material}</td></tr>
           <tr><th>Part No.</th><td>{doc.partNo}</td><th>Quantity</th><td>{doc.quantity} {doc.unit}</td></tr>
           <tr><th>Batch No.</th><td>{doc.batchNo}</td><th>Heat No.</th><td>{doc.heatNo}</td></tr>

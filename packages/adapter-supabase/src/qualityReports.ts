@@ -25,7 +25,7 @@ function reportFromRow(row: Row): QualityReport {
     sourceKind: String(row['source_kind']) as QualityReport['sourceKind'],
     sourceNumber: String(row['source_number']),
     sourceLineNo: Number(row['source_line_no']),
-    partyId: String(row['party_id']),
+    partyId: String(row['party_id'] ?? ''),
     ...(itemId ? { itemId } : {}),
     batchNo: String(row['batch_no']),
     customerName: String(row['customer_name'] ?? ''),
