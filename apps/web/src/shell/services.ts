@@ -9,6 +9,7 @@ import {
 import { KeyboardManager, KeymapStore, ScopeStack, type StorageLike } from '@minimalerp/keyboard';
 import { BooksHost } from '../books/books';
 import { SaveTracker } from '../books/saving';
+import type { QualityReportsService } from '@minimalerp/ports';
 import { PrintCoordinator } from '../ui/printCoordinator';
 import { GATEWAY, type ScreenRef, sameScreen } from './router';
 import { GatewayShortcutsStore } from './gatewayShortcuts';
@@ -174,6 +175,7 @@ export interface Services {
   readonly print: PrintCoordinator;
   /** Online books only: a stock item's CAD files, shared with MinimalCAD. */
   readonly cadFiles?: CadFilesService | undefined;
+  readonly qualityReports?: QualityReportsService | undefined;
   readonly scopes: ScopeStack;
   readonly registry: CommandRegistry<AppContext>;
   readonly keymapStore: KeymapStore;
@@ -197,6 +199,7 @@ export interface ServicesOptions {
   readonly account?: Account | undefined;
   readonly localBooks?: LocalBooks | undefined;
   readonly cadFiles?: CadFilesService | undefined;
+  readonly qualityReports?: QualityReportsService | undefined;
   readonly now?: (() => number) | undefined;
 }
 
@@ -275,5 +278,5 @@ export function createServices(options: ServicesOptions): Services {
 
   const saving = options.saving ?? new SaveTracker();
   const print = new PrintCoordinator();
-  return { books, saving, print, cadFiles: options.cadFiles, scopes, registry, keymapStore, gatewayShortcuts, keyboard, screens, search, recents, ui, app };
+  return { books, saving, print, cadFiles: options.cadFiles, qualityReports: options.qualityReports, scopes, registry, keymapStore, gatewayShortcuts, keyboard, screens, search, recents, ui, app };
 }

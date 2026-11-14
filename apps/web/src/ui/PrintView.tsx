@@ -1,6 +1,6 @@
 import type { PrintLayouts } from '@minimalerp/ports';
 import { useLayoutEffect, useRef } from 'preact/hooks';
-import type { PrintAddress, PrintParty, PrintCompany, LedgerDoc, InvoiceDoc, StockDoc, ReportDoc, DocketDoc, PrintDoc, PaymentStatus } from './printDocs';
+import type { PrintAddress, PrintParty, PrintCompany, LedgerDoc, InvoiceDoc, StockDoc, ReportDoc, DocketDoc, QualityReportDoc, PrintDoc, PaymentStatus } from './printDocs';
 import { layoutFor, renderLayout } from './printTemplate';
 import { amountInWords } from './words';
 import { formatAmount, formatDate } from '../vouchers/format';
@@ -12,7 +12,7 @@ import { formatAmount, formatDate } from '../vouchers/format';
  * recomputes GST, a total or a balance — it only lays out numbers the screen has already checked.
  */
 
-export type { PrintAddress, PrintParty, PrintCompany, LedgerDoc, InvoiceDoc, StockDoc, ReportDoc, DocketDoc, PrintDoc, PaymentStatus } from './printDocs';
+export type { PrintAddress, PrintParty, PrintCompany, LedgerDoc, InvoiceDoc, StockDoc, ReportDoc, DocketDoc, QualityReportDoc, PrintDoc, PaymentStatus } from './printDocs';
 
 
 const words = (s: string | undefined): string[] | undefined => (s && s.trim() !== '' ? s.split('\n') : undefined);
@@ -54,6 +54,74 @@ function CompanyBlock({ company }: { company: PrintCompany }) {
         </div>
       )}
     </div>
+  );
+}
+
+function QualityReportBody({ doc, company }: { doc: QualityReportDoc; company: PrintCompany }) {
+  const hasSpec = doc.details.some((row) => row.specification || row.result);
+  return (
+    <article class="quality-report-page">
+      <div class="inv-head quality-head">
+        <CompanyBlock company={company} />
+        <div class="inv-doc">
+          <div class="title">TEST REPORT</div>
+          <div class="quality-copy-label">{doc.state === 'issued' ? 'ORIGINAL' : 'DRAFT'}</div>
+          <table>
+            <tbody>
+              <tr><td>No.</td><td>{doc.reportNo}</td></tr>
+              <tr><td>Date</td><td>{formatDate(doc.date)}</td></tr>
+              <tr><td>Ref. Doc.</td><td>{doc.referenceDoc}</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="inv-title-centre quality-title">{doc.title}</div>
+      <table class="quality-facts">
+        <tbody>
+          <tr><th>Customer</th><td>{doc.customer}</td><th>Report Date</th><td>{formatDate(doc.date)}</td></tr>
+          <tr><th>Address</th><td class="quality-address">{doc.address}</td><th>Process</th><td>{doc.process}</td></tr>
+          <tr><th>Part Name</th><td>{doc.partName}</td><th>Material</th><td>{doc.material}</td></tr>
+          <tr><th>Part No.</th><td>{doc.partNo}</td><th>Quantity</th><td>{doc.quantity} {doc.unit}</td></tr>
+          <tr><th>Batch No.</th><td>{doc.batchNo}</td><th>Heat No.</th><td>{doc.heatNo}</td></tr>
+          <tr><th>Standard</th><td colSpan={3}>{doc.standard}</td></tr>
+        </tbody>
+      </table>
+      <div class="quality-section-label">TEST / INSPECTION DETAILS</div>
+      <table class="items quality-details">
+        <thead>
+          <tr>
+            <th class="sno">S.No.</th>
+            <th>Parameter</th>
+            {hasSpec && <th>Specification</th>}
+            <th>Observation</th>
+            {hasSpec && <th>Result</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {doc.details.map((row, index) => (
+            <tr key={index}>
+              <td class="sno">{index + 1}</td>
+              <td>{row.parameter}</td>
+              {hasSpec && <td>{row.specification}</td>}
+              <td>{row.observation}</td>
+              {hasSpec && <td>{row.result}</td>}
+            </tr>
+          ))}
+          {doc.details.length === 0 && <tr><td colSpan={hasSpec ? 5 : 3}>No inspection details entered.</td></tr>}
+        </tbody>
+      </table>
+      {doc.drawings.length > 0 && (
+        <div class="quality-drawings">
+          <strong>DRAWING REFERENCE</strong>
+          {doc.drawings.map((drawing, index) => <div key={index}>{drawing.name} <span>{drawing.updatedAt ? `· updated ${formatDate(drawing.updatedAt.slice(0, 10))}` : ''}</span></div>)}
+        </div>
+      )}
+      <table class="quality-remarks"><tbody><tr><th>REMARKS</th></tr><tr><td>{doc.remarks}</td></tr></tbody></table>
+      <div class="quality-sign">
+        <div class="quality-for-company">For {company.name}</div>
+        <div class="quality-sign-line">Authorised Signatory</div>
+      </div>
+    </article>
   );
 }
 
@@ -692,7 +760,7 @@ export function PrintView({ docs, company, copies, layouts }: { docs: readonly P
           : copies.map((label, i) => {
               const html = own(doc, label);
               return (
-                <div key={`${d}-${label}-${i}`} class={doc.kind === 'report' && !doc.statement ? 'paper print-copy' : 'paper print-copy bordered'}>
+                <div key={`${d}-${label}-${i}`} class={doc.kind === 'report' && !doc.statement || doc.kind === 'quality' ? 'paper print-copy' : 'paper print-copy bordered'}>
                   {html !== undefined ? (
                     <>
                       <OwnLayout html={html} />
@@ -704,6 +772,7 @@ export function PrintView({ docs, company, copies, layouts }: { docs: readonly P
                       {doc.kind === 'invoice' && <InvoiceBody doc={doc} company={company} copyLabel={label} />}
                       {doc.kind === 'stock' && <StockBody doc={doc} company={company} copyLabel={label} />}
                       {doc.kind === 'report' && <ReportBody doc={doc} company={company} />}
+                      {doc.kind === 'quality' && <QualityReportBody doc={doc} company={company} />}
                     </>
                   )}
                 </div>

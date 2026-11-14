@@ -10,12 +10,13 @@
 //   Online builds also offer "Use without signing in" on the sign-in page: the same browser-only books, remembered on this device
 //   (see auth/mode.ts), with a Sign in button in the top bar to go back. The two never mix: an account's company is online, this one is here.
 import { MemoryBackend } from '@minimalerp/adapter-memory';
-import { SupabaseAuth, SupabaseBooksBackend, SupabaseCadFiles, type SupabaseLike } from '@minimalerp/adapter-supabase';
-import type { AuthSession } from '@minimalerp/ports';
+import { SupabaseAuth, SupabaseBooksBackend, SupabaseCadFiles, SupabaseQualityReports, type SupabaseLike } from '@minimalerp/adapter-supabase';
+import type { AuthSession, QualityReportsService } from '@minimalerp/ports';
 import { render } from 'preact';
 import { AuthScreen, StartupLoading, StartupProblem } from './auth/AuthScreens';
 import { type CloudConfig, cloudConfig, landingOf } from './auth/config';
 import { chooseLocalBooks, chooseOnlineBooks, prefersLocalBooks } from './auth/mode';
+import { LocalQualityReports } from './quality/localReports';
 import { BooksHost } from './books/books';
 import { createCloudFactory } from './books/cloud';
 import { indexedDbStore } from './books/idb';
@@ -83,7 +84,7 @@ function askToExit(): void {
 }
 
 /** Shows the application for an open (or not yet created) company. Called once. */
-function mountApp(books: BooksHost, saving: SaveTracker, account?: Account, localBooks?: LocalBooks, cadFiles?: CadFilesService): void {
+function mountApp(books: BooksHost, saving: SaveTracker, account?: Account, localBooks?: LocalBooks, cadFiles?: CadFilesService, qualityReports?: QualityReportsService): void {
   // A phone (or a device that asked for it) gets the mobile interface instead: its own root over the same books, loaded only then.
   // Nothing of the desktop app below is started for it — and nothing below changes for everyone else.
   if (chosenUi(window, safeStorage()) === 'mobile') {
@@ -98,6 +99,7 @@ function mountApp(books: BooksHost, saving: SaveTracker, account?: Account, loca
     account,
     localBooks,
     cadFiles,
+    qualityReports,
     modules: [coreModule, roadmapModule, mastersModule, vouchersModule, reportsModule, importExportModule],
   });
 
@@ -133,7 +135,7 @@ async function startLocal(localBooks?: LocalBooks): Promise<void> {
   );
   render(<StartupLoading />, root());
   await books.restore();
-  mountApp(books, saving, undefined, localBooks);
+  mountApp(books, saving, undefined, localBooks, undefined, new LocalQualityReports());
 }
 
 /** The address carries the invitation's tokens until the auth library has read them; after that they are only clutter (and the router reads the hash). */
@@ -207,6 +209,7 @@ async function startCloud(config: CloudConfig): Promise<void> {
     // MinimalCAD is the sibling site on this origin (…/minimalCAD/ beside …/minimalERP/), signed in by the same session; VITE_CAD_URL names another address
     const cadSite = (import.meta.env['VITE_CAD_URL'] as string | undefined) ?? new URL('../minimalCAD/', new URL(import.meta.env.BASE_URL, window.location.origin)).href;
     const cad = new SupabaseCadFiles(client as unknown as SupabaseLike);
+    const qualityReports = new SupabaseQualityReports(client as unknown as SupabaseLike);
     const cadFiles: CadFilesService = {
       list: (companyId, itemId) => cad.list(companyId, itemId),
       document: (id) => cad.document(id),
@@ -227,6 +230,7 @@ async function startCloud(config: CloudConfig): Promise<void> {
       },
       undefined,
       cadFiles,
+      qualityReports,
     );
   };
 

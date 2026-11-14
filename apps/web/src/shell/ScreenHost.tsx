@@ -12,6 +12,7 @@ import { MasterListScreen } from '../screens/MasterListScreen';
 import { ReportScreen } from '../screens/ReportScreen';
 import { VoucherScreen } from '../screens/VoucherScreen';
 import { WebsiteEnquiriesScreen } from '../screens/WebsiteEnquiriesScreen';
+import { QualityReportsScreen } from '../screens/QualityReportsScreen';
 import { MenuScreen } from '../screens/MenuScreen';
 import { PlaceholderScreen } from '../screens/PlaceholderScreen';
 import { useScope, useServices, useSubscriptions } from './hooks';
@@ -52,6 +53,8 @@ function ScreenBody({ frame }: { frame: Frame<ScreenRef> }) {
       return <InboxScreen frame={frame} />;
     case 'import-export':
       return <ImportExportScreen frame={frame} />;
+    case 'quality-reports':
+      return <QualityReportsScreen frame={frame} mode={ref.mode} {...(ref.id ? { id: ref.id } : {})} />;
     case 'master':
       return <MasterFormScreen frame={frame} kind={ref.kind} mode={ref.mode} id={ref.id} seed={ref.seed} inline={ref.inline} />;
     case 'master-list':

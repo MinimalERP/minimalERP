@@ -175,6 +175,72 @@ export interface LastMail {
   readonly to: readonly string[];
 }
 
+/** A dimensional characteristic saved on an item, then copied into a dimensional inspection report. */
+export interface DimensionalCharacteristic {
+  readonly name: string;
+  readonly nominal: string;
+  readonly tolerancePlus: string;
+  readonly toleranceMinus: string;
+  readonly unit: string;
+}
+
+export type QualityReportType = 'pickling-passivation' | 'electroplating' | 'dimensional-inspection' | 'test-certificate';
+export type QualityReportStatus = 'draft' | 'issued';
+
+export interface QualityInspectionRow {
+  readonly parameter: string;
+  readonly specification?: string | undefined;
+  readonly observation: string;
+  readonly result?: string | undefined;
+}
+
+/** One quality document covers exactly one source-document line and one batch. */
+export interface QualityReportDraft {
+  readonly id: string;
+  readonly reportDate: string;
+  readonly reportType: QualityReportType;
+  readonly sourceVoucherId: string;
+  readonly sourceKind: 'sales' | 'deliveryChallan';
+  readonly sourceNumber: string;
+  /** One-based line number in the linked invoice or delivery challan. */
+  readonly sourceLineNo: number;
+  readonly partyId: string;
+  readonly itemId?: string | undefined;
+  readonly batchNo: string;
+  readonly customerName: string;
+  readonly customerAddress: string;
+  readonly partName: string;
+  readonly partNo: string;
+  readonly material: string;
+  readonly quantity: string;
+  readonly unit: string;
+  readonly heatNo: string;
+  readonly standard: string;
+  readonly process: string;
+  readonly details: readonly QualityInspectionRow[];
+  readonly remarks: string;
+  /** Snapshot names and timestamps identify which MinimalCAD item drawings were referenced when this report was prepared. */
+  readonly drawings: readonly { readonly id: string; readonly name: string; readonly updatedAt: string }[];
+}
+
+export interface QualityReport extends QualityReportDraft {
+  readonly reportNo: string;
+  readonly status: QualityReportStatus;
+  readonly createdAt: string;
+  readonly issuedAt?: string | undefined;
+}
+
+export type QualityAnswer<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly message: string };
+
+/** Quality reports and item inspection forms. Online writes are validated by the quality-reports Edge Function. */
+export interface QualityReportsService {
+  list(companyId: string): Promise<QualityAnswer<readonly QualityReport[]>>;
+  saveDraft(companyId: string, report: QualityReportDraft): Promise<QualityAnswer<QualityReport>>;
+  issue(companyId: string, reportId: string): Promise<QualityAnswer<QualityReport>>;
+  dimensionalForm(companyId: string, itemId: string): Promise<QualityAnswer<readonly DimensionalCharacteristic[]>>;
+  saveDimensionalForm(companyId: string, itemId: string, rows: readonly DimensionalCharacteristic[]): Promise<QualityAnswer<void>>;
+}
+
 /** A voucher this company sent to another of the owner's companies (ADR-0025), and what became of it there. */
 export interface SentDocument {
   readonly id: string;

@@ -56,7 +56,7 @@ const commands: Command<AppContext>[] = [
     category: 'Navigation',
     hidden: true,
     configurable: false,
-    panel: { label: 'Close', group: 'Window', order: 0, on: ['voucher', 'report', 'master', 'master-list'], keyOf: 'app.back' },
+    panel: { label: 'Close', group: 'Window', order: 0, on: ['voucher', 'report', 'master', 'master-list', 'quality-reports'], keyOf: 'app.back' },
     when: (app) => app.canGoBack(),
     run: (app) => void app.back(),
   },

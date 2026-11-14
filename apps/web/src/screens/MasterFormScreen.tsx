@@ -25,6 +25,7 @@ import type { MasterMode, ScreenRef } from '../shell/router';
 import { Kbd } from '../ui/Kbd';
 import { ListView } from '../ui/ListView';
 import { ItemCadFiles } from './ItemCadFiles';
+import { ItemDimensionalForm } from './ItemDimensionalForm';
 import { SeriesAdvanceDialog } from './SeriesAdvanceDialog';
 
 const SCOPE = 'screen:master';
@@ -51,7 +52,7 @@ interface Props {
  * Alt+C create the missing record a picker points at and land back here with it chosen.
  */
 export function MasterFormScreen({ frame, kind, mode, id, seed, inline }: Props) {
-  const { books: host, app, keymapStore } = useServices();
+  const { books: host, app, keymapStore, qualityReports } = useServices();
   useSubscriptions(host, keymapStore);
   const books = host.current;
   const spec = FORMS[kind];
@@ -656,6 +657,15 @@ export function MasterFormScreen({ frame, kind, mode, id, seed, inline }: Props)
           </p>
         )}
         {/* the item's MinimalCAD drawings: an existing item only (a file belongs to an item that is in the books) */}
+        {kind === 'stockItem' && existing && books && qualityReports && (
+          <ItemDimensionalForm
+            service={qualityReports}
+            companyId={books.companyId}
+            itemId={existing.id}
+            itemLabel={'name' in existing ? existing.name : ''}
+            editable={!readOnly}
+          />
+        )}
         {kind === 'stockItem' && existing && <ItemCadFiles itemId={existing.id} itemLabel={'name' in existing ? existing.name : ''} editable={!readOnly} />}
       </form>
 

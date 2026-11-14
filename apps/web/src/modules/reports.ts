@@ -130,6 +130,14 @@ const commands: Command<AppContext>[] = [
     description: 'Every party and item: the quantity and value bought from the party and sold to it',
     run: (app) => app.navigate({ type: 'report', report: 'party-items' }),
   },
+  {
+    id: 'quality.reports',
+    title: 'Test Certificates & PDIR Reports',
+    category: 'Quality',
+    keywords: ['test certificate', 'test report', 'pdir', 'inspection report', 'dimensional inspection', 'batch quality', 'pickling', 'passivation', 'electroplating'],
+    description: 'Create one traceable inspection report for an item batch linked to its sales invoice or delivery challan',
+    run: (app) => app.navigate({ type: 'quality-reports', mode: 'list' }),
+  },
   // What Go To runs for "Purchase orders" on a stock item: the register for that item alone.
   {
     id: 'report.purchaseOrdersOf',
@@ -249,6 +257,7 @@ const menu: MenuEntry[] = [
   { section: 'reports', commandId: 'report.salesRegister', order: 3, group: 'Inventory & Sales' },
   { section: 'reports', commandId: 'report.purchaseOrders', order: 4, group: 'Inventory & Sales' },
   { section: 'reports', commandId: 'report.partyItems', order: 5, group: 'Inventory & Sales' },
+  { section: 'reports', commandId: 'quality.reports', order: 6, group: 'Quality' },
   { section: 'reports', commandId: 'report.trialBalance', order: 10, group: 'Statements' },
   { section: 'reports', commandId: 'report.profitAndLoss', order: 11, group: 'Statements' },
   { section: 'reports', commandId: 'report.balanceSheet', order: 12, group: 'Statements' },

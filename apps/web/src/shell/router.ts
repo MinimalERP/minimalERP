@@ -29,6 +29,7 @@ export type ScreenRef =
   /** The company's own print layouts (ADR-0025). */
   | { readonly type: 'print-layouts' }
   | { readonly type: 'import-export' }
+  | { readonly type: 'quality-reports'; readonly mode: 'list' | 'create' | 'display' | 'alter'; readonly id?: string }
   /** A master record's form. `seed` pre-fills a new one (Alt+C from a field) and `inline` makes it hand its result back; neither is part of the address. */
   | {
       readonly type: 'master';
@@ -109,6 +110,10 @@ export function refToHash(ref: ScreenRef): string {
       return '#/inbox';
     case 'import-export':
       return '#/import-export';
+    case 'quality-reports':
+      if (ref.mode === 'list') return '#/quality-reports';
+      if (ref.mode === 'create') return '#/quality-reports/new';
+      return `#/quality-reports/${ref.mode}/${encodeURIComponent(ref.id ?? '')}`;
     case 'master':
       return ref.mode === 'create' || ref.id === undefined
         ? `#/master/${ref.kind}/create`
@@ -150,6 +155,16 @@ export function hashToRef(hash: string): ScreenRef | undefined {
   if (path === '/company/print-layouts') return { type: 'print-layouts' };
   if (path === '/inbox') return { type: 'inbox' };
   if (path === '/import-export') return { type: 'import-export' };
+  if (path === '/quality-reports') return { type: 'quality-reports', mode: 'list' };
+  if (path === '/quality-reports/new') return { type: 'quality-reports', mode: 'create' };
+  const qualityReport = /^\/quality-reports\/(display|alter)\/(.+)$/.exec(path);
+  if (qualityReport) {
+    try {
+      return { type: 'quality-reports', mode: qualityReport[1] as 'display' | 'alter', id: decodeURIComponent(qualityReport[2] ?? '') };
+    } catch {
+      return undefined;
+    }
+  }
   const record = /^\/master\/([A-Za-z]+)\/(create|display|alter)(?:\/(.+))?$/.exec(path);
   if (record) {
     const [, kind = '', mode = '', rawId] = record;

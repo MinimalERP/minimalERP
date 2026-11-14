@@ -122,6 +122,35 @@
 .print-root .inv-sign .sign-line { border-top: 1px solid #000; padding-top: 3px; min-width: 170px; }
 .print-root .inv-sign.two { justify-content: space-between; } /* the receiver signs for the goods on the left, we on the right */
 
+/* Test certificates / PDIR reports: the standard monochrome A4 cover. */
+.print-root .quality-report-page { color: #000; font-size: 12px; }
+.print-root .quality-head { margin-bottom: 8px; padding-bottom: 7px; }
+.print-root .quality-copy-label { margin-top: 1px; font-size: 11px; }
+.print-root .quality-head .inv-doc table { margin-top: 4px; }
+.print-root .quality-head .inv-doc td { padding: 1px 3px; }
+.print-root .quality-title { margin: 5px 0 10px; }
+.print-root table.quality-facts { width: 100%; table-layout: fixed; border-collapse: collapse; margin-bottom: 15px; }
+.print-root table.quality-facts th, .print-root table.quality-facts td { border: 1px solid #000; padding: 6px 8px; text-align: left; vertical-align: middle; }
+.print-root table.quality-facts th { width: 15%; font-size: 10px; text-transform: uppercase; }
+.print-root table.quality-facts td { width: 35%; white-space: pre-line; }
+.print-root .quality-address { min-height: 36px; }
+.print-root .quality-section-label { margin: 0 0 2px; font-size: 11px; font-weight: bold; text-transform: uppercase; }
+.print-root table.quality-details { margin-bottom: 14px; }
+.print-root table.quality-details thead th { background: #e8e8e8; }
+.print-root .quality-drawings { margin: 0 0 12px; font-size: 10.5px; }
+.print-root .quality-drawings strong { display: block; margin-bottom: 3px; }
+.print-root .quality-drawings span { color: #333; }
+.print-root table.quality-remarks { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+.print-root table.quality-remarks th, .print-root table.quality-remarks td { border: 1px solid #000; padding: 7px 9px; text-align: left; }
+.print-root table.quality-remarks th { background: #e8e8e8; font-size: 10px; }
+.print-root table.quality-remarks td { min-height: 26px; font-weight: 600; white-space: pre-wrap; }
+.print-root .quality-sign { margin-top: 34mm; margin-left: auto; width: 45%; text-align: left; break-inside: avoid; page-break-inside: avoid; }
+.print-root .quality-for-company { margin-bottom: 25mm; font-weight: bold; }
+.print-root .quality-sign-line { width: 220px; max-width: 100%; border-top: 1px solid #000; padding-top: 3px; }
+@media print {
+  #print-root .quality-report-page, #print-root table.quality-facts, #print-root table.quality-remarks { break-inside: avoid; page-break-inside: avoid; }
+}
+
 /* the dispatch docket */
 /* what the paper is, read from across the dispatch bay: large and boxed under the company's name */
 .print-root .rpt-head .docket-title { display: inline-block; margin: 10px 0 6px; padding: 4px 18px; border: 2px solid #000; font-size: 22px; font-weight: bold; letter-spacing: 0.12em; color: #000; }

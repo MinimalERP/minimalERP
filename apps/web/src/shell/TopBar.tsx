@@ -50,6 +50,8 @@ export function useScreenTitle() {
         return ref.mode === 'create' ? `New ${kindTitle(ref.typeKey ?? '') ?? ''} Voucher`.replace('  ', ' ') : 'Voucher';
       case 'report':
         return ref.report === 'daybook' ? 'Day Book' : ref.report === 'stock-summary' ? 'Stock Summary' : ref.report === 'stock-item' ? 'Stock Ledger' : 'Ledger';
+      case 'quality-reports':
+        return ref.mode === 'list' ? 'Quality Reports' : ref.mode === 'create' ? 'New Quality Report' : 'Quality Report';
     }
   };
 }

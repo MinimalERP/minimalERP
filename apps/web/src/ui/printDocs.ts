@@ -165,4 +165,28 @@ export interface DocketDoc {
   readonly onePage?: boolean | undefined;
 }
 
-export type PrintDoc = LedgerDoc | InvoiceDoc | StockDoc | ReportDoc | DocketDoc;
+/** A batch-specific inspection report, in the company's standard monochrome A4 certificate format. */
+export interface QualityReportDoc {
+  readonly kind: 'quality';
+  readonly title: string;
+  readonly reportNo: string;
+  readonly date: string;
+  readonly state: 'draft' | 'issued';
+  readonly referenceDoc: string;
+  readonly customer: string;
+  readonly address: string;
+  readonly process: string;
+  readonly partName: string;
+  readonly material: string;
+  readonly partNo: string;
+  readonly quantity: string;
+  readonly unit: string;
+  readonly batchNo: string;
+  readonly heatNo: string;
+  readonly standard: string;
+  readonly details: readonly { readonly parameter: string; readonly specification?: string | undefined; readonly observation: string; readonly result?: string | undefined }[];
+  readonly remarks: string;
+  readonly drawings: readonly { readonly name: string; readonly updatedAt: string }[];
+}
+
+export type PrintDoc = LedgerDoc | InvoiceDoc | StockDoc | ReportDoc | DocketDoc | QualityReportDoc;

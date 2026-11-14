@@ -13,6 +13,7 @@ export { SupabaseAuth, AUTH_FAILED } from './auth';
 export { SupabaseBooksBackend } from './books';
 export { SupabaseCadFiles } from './cadFiles';
 export type { ItemCadFile, CadResult } from './cadFiles';
+export { SupabaseQualityReports } from './qualityReports';
 export type { CompanyMail, CompanySummary, CompanyUser } from './books';
 export type { SupabaseAuthOptions } from './auth';
 export { SupabaseJournalRepository, PAGE_SIZE } from './journal';
