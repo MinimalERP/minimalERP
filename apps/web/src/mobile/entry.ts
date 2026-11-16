@@ -41,7 +41,7 @@ export const ENTRY_KINDS: readonly { readonly kind: EntryKind; readonly title: s
 ];
 
 /** The entry page a document read by Scan opens in — or none: a Receipt or Payment is completed on the desktop. */
-export const entryKindOfProposal = (item: InboxItem): EntryKind | undefined => (item.kind === 'salesOrder' || item.kind === 'sales' || item.kind === 'purchase' ? item.kind : undefined);
+export const entryKindOfProposal = (item: InboxItem): EntryKind | undefined => (item.kind === 'salesOrder' || item.kind === 'sales' || item.kind === 'purchase' || item.kind === 'quotation' ? item.kind : undefined);
 
 export const entryTitle = (kind: EntryKind): string => ENTRY_KINDS.find((k) => k.kind === kind)?.title ?? 'Document';
 

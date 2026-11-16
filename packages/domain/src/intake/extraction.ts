@@ -10,11 +10,11 @@ import { parseLocalDate } from '../dates';
  * strict about nothing: a field it could not read is simply absent, and the review screen shows what is missing.
  */
 
-export const INTAKE_KINDS = ['salesOrder', 'sales', 'purchase', 'receipt', 'payment'] as const;
+export const INTAKE_KINDS = ['salesOrder', 'sales', 'purchase', 'receipt', 'payment', 'quotation'] as const;
 export type IntakeKind = (typeof INTAKE_KINDS)[number];
 
 /** The kinds that carry item lines (the others carry an amount and the bills it settles). */
-export const isItemKind = (kind: IntakeKind): kind is 'salesOrder' | 'sales' | 'purchase' => kind === 'salesOrder' || kind === 'sales' || kind === 'purchase';
+export const isItemKind = (kind: IntakeKind): kind is 'salesOrder' | 'sales' | 'purchase' | 'quotation' => kind === 'salesOrder' || kind === 'sales' || kind === 'purchase' || kind === 'quotation';
 
 /** "1,23,456.50", "₹ 1200", 1200 → "123456.50" / "1200"; anything that is not a plain non-negative decimal → undefined. */
 export function decimalText(v: unknown): string | undefined {
@@ -137,6 +137,7 @@ const WHAT: Record<IntakeKind, string> = {
   purchase: "a supplier's tax invoice / bill to us (we are the buyer). The party is the supplier; invoiceNumber is the supplier's invoice number.",
   receipt: "a customer's payment advice / remittance to us. The party is the customer who paid; list the bills (our invoice numbers) it settles and any TDS deducted.",
   payment: "a payment made by us to a supplier (bank debit advice or our payment confirmation). The party is the supplier paid; list the bills (their invoice numbers) it settles.",
+  quotation: "a vendor's quotation to us. Extract its item lines, quantities, units, codes and vendor rates. The vendor is not our customer; this will become a quotation to a customer we choose in the ERP.",
 };
 
 /** The instruction the reader gets with the document. */

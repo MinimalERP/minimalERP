@@ -18,6 +18,7 @@ const KIND_TITLES: Readonly<Record<InboxItem['kind'], string>> = {
   purchase: 'Purchase Invoice',
   receipt: 'Receipt',
   payment: 'Payment',
+  quotation: 'Vendor Quotation',
 };
 
 /** What the row says about the document: the lines it has and what it comes to, or the amount paid. */
@@ -27,6 +28,7 @@ const UPLOAD_KINDS: readonly { value: InboxItem['kind']; label: string; hint: st
   { value: 'sales', label: 'Sales Invoice', hint: 'goods to invoice to a customer' },
   { value: 'receipt', label: 'Receipt', hint: "a customer's payment advice" },
   { value: 'payment', label: 'Payment', hint: 'a payment we made to a supplier' },
+  { value: 'quotation', label: 'Vendor Quotation', hint: 'a supplier’s quote; create a customer quotation from its lines' },
 ];
 const MAX_UPLOAD = 10 * 1024 * 1024;
 const READABLE = /^(application\/pdf|image\/(png|jpeg|webp|heic|heif))$/;

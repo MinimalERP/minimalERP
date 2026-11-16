@@ -23,7 +23,7 @@ export interface ProposeContext {
   readonly today: LocalDate;
 }
 
-const ROLE: Record<IntakeKind, PartyRole> = { salesOrder: 'customer', sales: 'customer', receipt: 'customer', purchase: 'vendor', payment: 'vendor' };
+const ROLE: Record<IntakeKind, PartyRole> = { salesOrder: 'customer', sales: 'customer', receipt: 'customer', purchase: 'vendor', payment: 'vendor', quotation: 'customer' };
 const WHO: Record<PartyRole, string> = { customer: 'customer', vendor: 'supplier' };
 
 /** A decimal of any precision → paise (rounded half up); undefined when it is not a number. */
@@ -53,9 +53,12 @@ export function proposeFromExtraction(kind: IntakeKind, x: Extraction, ctx: Prop
   const role = ROLE[kind];
 
   // ---- party ----
-  const hit = matchParty(masters, { name: x.partyName, gstin: x.partyGstin }, role);
+  // A vendor quote becomes our quote to a customer. Never prefill the vendor into the customer field.
+  const hit = kind === 'quotation' ? { kind: 'none' as const } : matchParty(masters, { name: x.partyName, gstin: x.partyGstin }, role);
   const partyId = hit.kind === 'matched' ? hit.party.id : undefined;
-  if (hit.kind === 'wrongRole') {
+  if (kind === 'quotation') {
+    note('PARTY_UNMATCHED', 'Choose the customer for your quotation', 'party');
+  } else if (hit.kind === 'wrongRole') {
     note('PARTY_ROLE_MISSING', `"${hit.party.name}" is not a ${WHO[role]} yet: give the party the ${role === 'customer' ? 'Customer' : 'Vendor'} role, or pick another`, 'party');
   } else if (hit.kind === 'none') {
     note('PARTY_UNMATCHED', x.partyName ? `No ${WHO[role]} called "${x.partyName}"${x.partyGstin ? ` (${x.partyGstin})` : ''}: pick one or create it (Alt+C)` : `The document does not name the ${WHO[role]}: pick one`, 'party');
@@ -69,9 +72,9 @@ export function proposeFromExtraction(kind: IntakeKind, x: Extraction, ctx: Prop
     date,
     party: {
       ...(partyId ? { partyId } : {}),
-      ...(x.partyName ? { name: x.partyName } : {}),
-      ...(x.partyGstin ? { gstin: x.partyGstin.replace(/\s+/g, '').toUpperCase().slice(0, 15) } : {}),
-      ...(x.partyAddress ? { address: x.partyAddress } : {}),
+      ...(kind !== 'quotation' && x.partyName ? { name: x.partyName } : {}),
+      ...(kind !== 'quotation' && x.partyGstin ? { gstin: x.partyGstin.replace(/\s+/g, '').toUpperCase().slice(0, 15) } : {}),
+      ...(kind !== 'quotation' && x.partyAddress ? { address: x.partyAddress } : {}),
     },
     ...(x.poNumber ? { reference: x.poNumber } : {}),
     ...(x.dueDate ? { dueDate: x.dueDate } : {}),
@@ -87,7 +90,7 @@ export function proposeFromExtraction(kind: IntakeKind, x: Extraction, ctx: Prop
 
 type Note = (code: ProposalNoteCode, message: string, path?: string) => void;
 
-function proposeItems(kind: 'salesOrder' | 'sales' | 'purchase', x: Extraction, ctx: ProposeContext, p: Proposal, note: Note, partyId: string | undefined): void {
+function proposeItems(kind: 'salesOrder' | 'sales' | 'purchase' | 'quotation', x: Extraction, ctx: ProposeContext, p: Proposal, note: Note, partyId: string | undefined): void {
   const { masters, orders } = ctx;
   const charges = masters.company.chargeGst === true;
 

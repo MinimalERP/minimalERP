@@ -30,7 +30,7 @@ const partyOf = (masters: Masters, p: Proposal) => {
 export function salesFormFromProposal(item: InboxItem, masters: Masters, a: SalesArgs): SalesForm {
   const p = item.proposal;
   const party = partyOf(masters, p);
-  const isInvoice = p.kind !== 'salesOrder';
+  const isInvoice = p.kind === 'sales';
   const gstOn = isInvoice && masters.company.chargeGst === true;
 
   // An invoice mail quoting an open order of ours: the order's pending lines, exactly as Alt+I on the order would make them.

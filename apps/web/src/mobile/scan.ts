@@ -10,6 +10,7 @@ import type { Books } from '../books/books';
 /** What a document can be, in the words a person on a phone would use. */
 export const SCAN_KINDS: readonly { readonly kind: InboxItem['kind']; readonly label: string; readonly hint: string }[] = [
   { kind: 'purchase', label: 'Purchase bill', hint: "A supplier's invoice" },
+  { kind: 'quotation', label: 'Vendor quotation', hint: "A supplier's quote; use its lines for a customer quotation" },
   { kind: 'salesOrder', label: 'Customer PO', hint: 'An order from a customer' },
   { kind: 'sales', label: 'Sales invoice', hint: 'Goods to bill to a customer' },
   { kind: 'receipt', label: 'Receipt', hint: "A customer's payment advice" },
