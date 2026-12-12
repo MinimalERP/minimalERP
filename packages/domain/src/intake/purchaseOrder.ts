@@ -7,8 +7,9 @@ import type { Extraction } from './extraction';
  *
  * Eclipse Combustion (Honeywell's SAP "Purchase order", many pages of terms after the items): one row per PO line —
  *   Item · Material · Quantity · UoM · Unit Price "/ per UoM" · Net Amount · TAX
- * followed by its short description, "HSN/SAC Code : …" and "Honeywell Request Date: DD-MON-YYYY" (the line's due date). The unit price may
- * be per 1,000 ("195,000.00 /1,000 EA"). The last page prints "Total net value excl. tax INR …", which the rows must add up to.
+ * followed by its short description, "HSN/SAC Code : …" and "Honeywell [Technologies] Request Date: DD-MON-YYYY" (the line's due date).
+ * Honeywell's newer SAP print puts Number, Version and Date on one header row. The unit price may be per 1,000 ("195,000.00 /1,000 EA").
+ * The last page prints "Total net value excl. tax INR …", which the rows must add up to.
  */
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
@@ -39,7 +40,12 @@ function rateOf(price: string, per: string | undefined): string | undefined {
 
 function eclipsePurchaseOrder(text: string): Extraction | undefined {
   const letters = squeezed(text);
-  if (!letters.includes('ECLIPSECOMBUSTION') || !letters.includes('PURCHASEORDER') || !letters.includes('HONEYWELLREQUESTDATE') || !letters.includes('TOTALNETVALUEEXCLTAX')) return undefined;
+  if (
+    !letters.includes('ECLIPSECOMBUSTION') ||
+    !letters.includes('PURCHASEORDER') ||
+    (!letters.includes('HONEYWELLREQUESTDATE') && !letters.includes('HONEYWELLTECHNOLOGIESREQUESTDATE')) ||
+    !letters.includes('TOTALNETVALUEEXCLTAX')
+  ) return undefined;
   const t = text.replace(/\r/g, '').split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).join('\n');
 
   const rows = [...t.matchAll(ROW)];
@@ -55,7 +61,7 @@ function eclipsePurchaseOrder(text: string): Extraction | undefined {
     const block = t.slice((m.index ?? 0) + m[0].length, rows[i + 1]?.index ?? t.indexOf('Total net value'));
     const description = block.split('\n').find((l) => l !== '');
     const hsn = /HSN\/SAC Code\s*:\s*(\d{4,8})/.exec(block)?.[1];
-    const dueDate = isoDate(/Honeywell Request Date\s*:\s*(\d{1,2}-[A-Za-z]{3}-\d{4})/.exec(block)?.[1]);
+    const dueDate = isoDate(/Honeywell(?: Technologies)? Request Date\s*:\s*(\d{1,2}-[A-Za-z]{3}-\d{4})/i.exec(block)?.[1]);
     lines.push({
       ...(code ? { code } : {}),
       ...(description ? { description: description.slice(0, 200) } : {}),
@@ -72,8 +78,13 @@ function eclipsePurchaseOrder(text: string): Extraction | undefined {
   // every row read, or nothing: the rows must come to the printed total
   if (lines.length === 0 || totalNet === undefined || totalNet !== sum) return undefined;
 
-  const poNumber = /Purchase order\nNumber\n(\d{6,})/.exec(t)?.[1] ?? /PO Number:\s*(\d{6,})/.exec(t)?.[1];
-  const date = isoDate(/\nDate\n(\d{1,2}-[A-Za-z]{3}-\d{4})/.exec(t)?.[1]);
+  const poNumber = /Purchase order\nNumber\n(\d{6,})/.exec(t)?.[1]
+    ?? /Purchase order[\s\S]{0,300}?Number\s+Version\s+Date\s+(\d{6,})\s+\d+\s+\d{1,2}-[A-Za-z]{3}-\d{4}/.exec(t)?.[1]
+    ?? /PO Number:\s*(\d{6,})/.exec(t)?.[1];
+  const date = isoDate(
+    /\nDate\n(\d{1,2}-[A-Za-z]{3}-\d{4})/.exec(t)?.[1]
+      ?? /Purchase order[\s\S]{0,300}?Number\s+Version\s+Date\s+\d{6,}\s+\d+\s+(\d{1,2}-[A-Za-z]{3}-\d{4})/.exec(t)?.[1],
+  );
   // the customer's GSTIN is the bill-to one (the other GSTIN on the page is ours, under "Vendor Address")
   const gstin = /Bill to address:[\s\S]{0,40}?GSTIN\s*:\s*([0-9A-Z]{15})/.exec(t)?.[1];
 
